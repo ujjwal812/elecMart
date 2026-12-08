@@ -8,6 +8,7 @@ import '../../models/app_models.dart';
 import '../../providers/app_data_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../services/mock_data.dart';
+import '../../services/partner_repository.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/status_pill.dart';
@@ -24,17 +25,32 @@ class MyServicesScreen extends StatefulWidget {
 class _MyServicesScreenState extends State<MyServicesScreen> {
   int _segment = 0; // 0 = Services Catalog, 1 = Service Bookings
 
-  void _openAddServiceModal(BuildContext context) {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadData();
+    });
+  }
+
+  Future<void> _loadData() async {
+    final repo = context.read<PartnerRepository>();
+    final appData = context.read<AppDataProvider>();
+    await appData.loadVendorServices(repo);
+  }
+
+  void _openAddServiceModal(BuildContext context, {QuickServiceItem? serviceToEdit}) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const _AddQuickServiceSheet(),
+      builder: (_) => _AddQuickServiceSheet(serviceToEdit: serviceToEdit),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final data = context.watch<AppDataProvider>();
+    final repo = context.watch<PartnerRepository>();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -53,7 +69,10 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
       body: RefreshIndicator(
         color: AppColors.primaryAction,
         backgroundColor: AppColors.surface,
-        onRefresh: data.refreshAll,
+        onRefresh: () async {
+          await data.loadVendorServices(repo);
+          await data.refreshAll();
+        },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
@@ -77,7 +96,10 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
             const SizedBox(height: 16),
             if (_segment == 0)
               for (final svc in data.services) ...[
-                _ServiceCatalogCard(service: svc),
+                _ServiceCatalogCard(
+                  service: svc,
+                  onEdit: () => _openAddServiceModal(context, serviceToEdit: svc),
+                ),
                 const SizedBox(height: 14),
               ]
             else
@@ -93,8 +115,12 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
 }
 
 class _ServiceCatalogCard extends StatelessWidget {
-  const _ServiceCatalogCard({required this.service});
+  const _ServiceCatalogCard({
+    required this.service,
+    this.onEdit,
+  });
   final QuickServiceItem service;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -130,20 +156,42 @@ class _ServiceCatalogCard extends StatelessWidget {
               Positioned(
                 top: 12,
                 right: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppColors.navy.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '★ ${service.rating} (${service.bookingsCount})',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onEdit != null)
+                      GestureDetector(
+                        onTap: onEdit,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          margin: const EdgeInsets.only(right: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.navy.withValues(alpha: 0.85),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.edit_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.navy.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '★ ${service.rating} (${service.bookingsCount})',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ],
@@ -225,7 +273,7 @@ class _ServiceCatalogCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           const Text(
-                            'Your Net Payout (88%)',
+                            'Your Net Payout',
                             style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                           ),
                           Text(
@@ -332,11 +380,14 @@ class _ServiceBookingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = switch (job.status) {
-      JobLifecycleStatus.scheduled => PillTone.primary,
-      JobLifecycleStatus.inProgress => PillTone.warning,
-      JobLifecycleStatus.completed => PillTone.success,
-    };
+    final PillTone tone;
+    if (job.status == JobLifecycleStatus.scheduled) {
+      tone = PillTone.primary;
+    } else if (job.status == JobLifecycleStatus.completed) {
+      tone = PillTone.success;
+    } else {
+      tone = PillTone.warning;
+    }
 
     return AppCard(
       onTap: () => context.read<NavigationProvider>().goTo(AppTab.schedule),
@@ -390,28 +441,33 @@ class _ServiceBookingTile extends StatelessWidget {
 }
 
 class _AddQuickServiceSheet extends StatefulWidget {
-  const _AddQuickServiceSheet();
+  const _AddQuickServiceSheet({this.serviceToEdit});
+  final QuickServiceItem? serviceToEdit;
 
   @override
   State<_AddQuickServiceSheet> createState() => _AddQuickServiceSheetState();
 }
 
 class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
-  final _titleCtrl = TextEditingController();
-  final _basePriceCtrl = TextEditingController(text: '799');
-  final _premiumPriceCtrl = TextEditingController(text: '1499');
-  final _localityCtrl = TextEditingController(text: 'Morabadi, Ranchi');
-  final _inclusionsCtrl = TextEditingController(
-    text: 'Genuine tools & spares, 30-day warranty, Post-job cleanup',
-  );
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _basePriceCtrl;
+  late final TextEditingController _premiumPriceCtrl;
+  late final TextEditingController _localityCtrl;
+  late final TextEditingController _inclusionsCtrl;
+  late final TextEditingController _descriptionCtrl;
+  late final TextEditingController _brandCtrl;
+  late final TextEditingController _tagsCtrl;
 
-  String _category = 'AC Repair';
-  DeliveryMode _deliveryMode = DeliveryMode.homeVisit;
-  bool _monoPack = true;
-  double _radiusKm = 12;
-  String _selectedCoverUrl = MockData.imgAcService;
+  late String _category;
+  late DeliveryMode _deliveryMode;
+  late bool _monoPack;
+  late double _radiusKm;
+  late String _selectedCoverUrl;
+  String? _customImagePath;
+  bool _isSaving = false;
 
   static const _categories = [
+    'Electrical Repair',
     'AC Repair',
     'Salon & Beauty',
     'Electrician',
@@ -421,12 +477,43 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    final svc = widget.serviceToEdit;
+    _titleCtrl = TextEditingController(text: svc?.title ?? '');
+    _basePriceCtrl = TextEditingController(text: (svc?.basePrice ?? 299).toString());
+    _premiumPriceCtrl = TextEditingController(text: ((svc?.basePrice ?? 299) * 2).toString());
+    _localityCtrl = TextEditingController(text: svc?.locality ?? 'Indiranagar');
+    _inclusionsCtrl = TextEditingController(
+      text: svc?.inclusions.isNotEmpty == true
+          ? svc!.inclusions.join(', ')
+          : 'Safety check, MCB testing',
+    );
+    _descriptionCtrl = TextEditingController(
+      text: svc?.description ?? 'Complete switchboard and MCB inspection & repair.',
+    );
+    _brandCtrl = TextEditingController(text: svc?.brandName ?? 'Havells');
+    _tagsCtrl = TextEditingController(text: svc?.tags ?? 'switchboard, mcb');
+
+    _category = svc?.category ?? 'Electrical Repair';
+    _deliveryMode = svc?.deliveryMode ?? DeliveryMode.homeVisit;
+    _monoPack = svc?.isMonoPackSealed ?? true;
+    _radiusKm = (svc?.radiusKm ?? 10).toDouble();
+    _selectedCoverUrl = (svc?.coverImageUrl.isNotEmpty == true)
+        ? svc!.coverImageUrl
+        : MockData.imgAcService;
+  }
+
+  @override
   void dispose() {
     _titleCtrl.dispose();
     _basePriceCtrl.dispose();
     _premiumPriceCtrl.dispose();
     _localityCtrl.dispose();
     _inclusionsCtrl.dispose();
+    _descriptionCtrl.dispose();
+    _brandCtrl.dispose();
+    _tagsCtrl.dispose();
     super.dispose();
   }
 
@@ -434,6 +521,9 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
     try {
       final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (!mounted || picked == null) return;
+      setState(() {
+        _customImagePath = picked.path;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Selected cover photo: ${picked.name}')),
       );
@@ -442,10 +532,9 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
     }
   }
 
-  void _save() {
+  Future<void> _save() async {
     final title = _titleCtrl.text.trim();
-    final base = int.tryParse(_basePriceCtrl.text.trim()) ?? 799;
-    final premium = int.tryParse(_premiumPriceCtrl.text.trim()) ?? (base * 2);
+    final base = int.tryParse(_basePriceCtrl.text.trim()) ?? 299;
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a service title.')),
@@ -453,53 +542,57 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
       return;
     }
 
+    setState(() => _isSaving = true);
+
     final inclusions = _inclusionsCtrl.text
         .split(',')
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
 
-    final created = QuickServiceItem(
-      id: 'SV-${DateTime.now().millisecondsSinceEpoch}',
-      title: title,
-      category: _category,
-      coverImageUrl: _selectedCoverUrl,
-      basePrice: base,
-      durationMinutes: 60,
-      deliveryMode: _deliveryMode,
-      isMonoPackSealed: _monoPack,
-      locality: _localityCtrl.text.trim(),
-      radiusKm: _radiusKm.round(),
-      bookingsCount: 1,
-      packages: [
-        ServicePackageTier(
-          name: 'Express Standard Pack',
-          price: base,
-          durationMinutes: 60,
-          description: 'Complete standard service at doorstep.',
-        ),
-        ServicePackageTier(
-          name: 'Royal Pro Care Pack',
-          price: premium,
-          durationMinutes: 110,
-          description: 'Extended deep care with priority support.',
-        ),
-      ],
-      inclusions: inclusions.isEmpty ? const ['Verified technician visit'] : inclusions,
-      exclusions: const ['External spare parts billed at MRP'],
+    final repo = context.read<PartnerRepository>();
+    final appData = context.read<AppDataProvider>();
+
+    final serviceData = <String, dynamic>{
+      if (widget.serviceToEdit != null) 'action': 'edit_service',
+      if (widget.serviceToEdit != null) 'service_id': widget.serviceToEdit!.id,
+      'title': title,
+      'category_id': widget.serviceToEdit?.categoryId ?? 2,
+      'subcategory_id': widget.serviceToEdit?.subcategoryId ?? 4,
+      'base_price': base.toStringAsFixed(2),
+      'duration': '45 mins',
+      'brand_name': _brandCtrl.text.trim().isNotEmpty ? _brandCtrl.text.trim() : 'Havells',
+      'locality': _localityCtrl.text.trim().isNotEmpty ? _localityCtrl.text.trim() : 'Indiranagar',
+      'service_radius_km': _radiusKm.round(),
+      'tags': _tagsCtrl.text.trim().isNotEmpty ? _tagsCtrl.text.trim() : 'switchboard, mcb',
+      'description': _descriptionCtrl.text.trim().isNotEmpty
+          ? _descriptionCtrl.text.trim()
+          : 'Complete inspection & repair.',
+      'inclusions': inclusions.isEmpty ? ["Safety check", "MCB testing"] : inclusions,
+      'exclusions': ["Spare parts cost"],
+      'status': 'active',
+    };
+
+    final msg = await appData.saveVendorServiceApi(
+      repo,
+      serviceData,
+      imagePath: _customImagePath,
     );
 
-    context.read<AppDataProvider>().addQuickService(created);
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"$title" published to your Quick Services catalog!')),
-    );
+    if (mounted) {
+      setState(() => _isSaving = false);
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg ?? 'Service saved successfully.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.of(context).viewInsets.bottom;
     final t = Theme.of(context).textTheme;
+    final isEditing = widget.serviceToEdit != null;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, inset + 20),
@@ -508,7 +601,10 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Add New Quick Service', style: t.titleLarge),
+            Text(
+              isEditing ? 'Edit Vendor Service' : 'Add New Quick Service',
+              style: t.titleLarge,
+            ),
             const SizedBox(height: 12),
             Stack(
               children: [
@@ -525,7 +621,7 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 36)),
                     onPressed: _pickCustomCover,
                     icon: const Icon(Icons.add_a_photo_rounded, size: 16),
-                    label: const Text('Photo Picker'),
+                    label: Text(_customImagePath != null ? 'Photo Chosen' : 'Photo Picker'),
                   ),
                 ),
               ],
@@ -552,8 +648,41 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
               controller: _titleCtrl,
               decoration: const InputDecoration(
                 labelText: 'Service Title',
-                hintText: 'e.g. Window AC Deep Jet Wash',
+                hintText: 'e.g. Switchboard & MCB Repair',
               ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _descriptionCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Description',
+                hintText: 'Complete switchboard and MCB inspection & repair.',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _brandCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Brand Name',
+                      hintText: 'e.g. Havells',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _tagsCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Tags',
+                      hintText: 'switchboard, mcb',
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -597,7 +726,7 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
                     controller: _basePriceCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Express Tier (₹)',
+                      labelText: 'Base Price (₹)',
                       prefixText: '₹ ',
                     ),
                   ),
@@ -605,11 +734,10 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
-                    controller: _premiumPriceCtrl,
-                    keyboardType: TextInputType.number,
+                    controller: _localityCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Royal Pro Tier (₹)',
-                      prefixText: '₹ ',
+                      labelText: 'Locality',
+                      hintText: 'Indiranagar',
                     ),
                   ),
                 ),
@@ -620,6 +748,7 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
               controller: _inclusionsCtrl,
               decoration: const InputDecoration(
                 labelText: 'Inclusions (comma-separated)',
+                hintText: 'Safety check, MCB testing',
               ),
             ),
             const SizedBox(height: 10),
@@ -647,9 +776,19 @@ class _AddQuickServiceSheetState extends State<_AddQuickServiceSheet> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.publish_rounded),
-                label: const Text('Publish Quick Service'),
+                onPressed: _isSaving ? null : _save,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Icon(isEditing ? Icons.save_rounded : Icons.publish_rounded),
+                label: Text(
+                  _isSaving
+                      ? 'Saving...'
+                      : (isEditing ? 'Save Changes' : 'Publish Quick Service'),
+                ),
               ),
             ),
           ],

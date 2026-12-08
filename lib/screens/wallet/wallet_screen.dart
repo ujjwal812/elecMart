@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../app.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/app_models.dart';
@@ -351,32 +352,22 @@ class _WalletScreenState extends State<WalletScreen> {
                     ActionChip(
                       avatar: const Icon(Icons.person_outline_rounded, size: 16),
                       label: const Text('Edit Profile'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const PartnerRegistrationScreen(),
-                        ),
-                      ),
+                      onPressed: () => Navigator.of(context).pushNamed(AppRoutes.register),
                     ),
                     ActionChip(
                       avatar: const Icon(Icons.verified_user_outlined, size: 16),
                       label: const Text('KYC Documents'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const KycVerificationScreen()),
-                      ),
+                      onPressed: () => Navigator.of(context).pushNamed(AppRoutes.kyc),
                     ),
                     ActionChip(
                       avatar: const Icon(Icons.policy_outlined, size: 16),
                       label: const Text('Terms & Privacy'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const TermsPrivacyScreen()),
-                      ),
+                      onPressed: () => Navigator.of(context).pushNamed(AppRoutes.terms),
                     ),
                     ActionChip(
                       avatar: const Icon(Icons.phonelink_lock_rounded, size: 16),
                       label: const Text('OTP Login Flow'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const OtpLoginScreen()),
-                      ),
+                      onPressed: () => Navigator.of(context).pushNamed(AppRoutes.login),
                     ),
                   ],
                 ),

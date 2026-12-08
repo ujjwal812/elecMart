@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/app_models.dart';
 import '../services/mock_data.dart';
+import '../services/partner_repository.dart';
 
 /// Central interactive state store for Leads, Services, Jobs, Wallet & KYC.
 class AppDataProvider extends ChangeNotifier {
@@ -84,6 +85,173 @@ class AppDataProvider extends ChangeNotifier {
       j.scheduledAt.year == date.year &&
       j.scheduledAt.month == date.month &&
       j.scheduledAt.day == date.day);
+
+  Future<void> loadVendorServices(PartnerRepository repo) async {
+    try {
+      final vendorSvcs = await repo.fetchVendorServices();
+      if (vendorSvcs.isNotEmpty) {
+        _services = vendorSvcs;
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("Error loading vendor services: $e");
+    }
+  }
+
+  Future<String?> saveVendorServiceApi(
+    PartnerRepository repo,
+    Map<String, dynamic> serviceData, {
+    String? imagePath,
+    List<String>? galleryImagePaths,
+  }) async {
+    try {
+      final savedService = await repo.saveVendorService(
+        serviceData,
+        imagePath: imagePath,
+        galleryImagePaths: galleryImagePaths,
+      );
+
+      final idx = _services.indexWhere((s) => s.id == savedService.id);
+      if (idx != -1) {
+        _services[idx] = savedService;
+      } else {
+        _services.insert(0, savedService);
+      }
+      notifyListeners();
+      return serviceData['action'] == 'edit_service'
+          ? 'Service updated successfully.'
+          : 'Service created successfully.';
+    } catch (e) {
+      debugPrint("Error saving vendor service: $e");
+      return 'Failed to save service: $e';
+    }
+  }
+
+  Future<void> loadPendingBookings(PartnerRepository repo) async {
+    try {
+      final pendingJobs = await repo.fetchPendingBookings();
+      if (pendingJobs.isNotEmpty) {
+        for (final pj in pendingJobs) {
+          final idx = _jobs.indexWhere((j) => j.id == pj.id);
+          if (idx != -1) {
+            _jobs[idx] = pj;
+          } else {
+            _jobs.insert(0, pj);
+          }
+        }
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("Error loading pending bookings: $e");
+    }
+  }
+
+  Future<ServiceJob?> loadBookingDetails(PartnerRepository repo, int bookingId) async {
+    try {
+      final job = await repo.fetchBookingDetails(bookingId);
+      final idx = _jobs.indexWhere((j) => j.id == job.id);
+      if (idx != -1) {
+        _jobs[idx] = job;
+      } else {
+        _jobs.insert(0, job);
+      }
+      notifyListeners();
+      return job;
+    } catch (e) {
+      debugPrint("Error loading booking details: $e");
+      return null;
+    }
+  }
+
+  Future<String?> respondToBooking(
+    PartnerRepository repo, {
+    required int bookingId,
+    required String action,
+  }) async {
+    try {
+      final res = await repo.respondToBooking(bookingId: bookingId, action: action);
+      final msg = res['message']?.toString() ??
+          (action == 'accept'
+              ? 'Booking accepted. Customer has been notified.'
+              : 'Booking rejected.');
+
+      final idx = _jobs.indexWhere((j) => j.id == bookingId.toString());
+      if (idx != -1) {
+        if (action == 'accept') {
+          _jobs[idx] = _jobs[idx].copyWith(status: JobLifecycleStatus.scheduled);
+        } else {
+          _jobs.removeAt(idx);
+        }
+        notifyListeners();
+      }
+      return msg;
+    } catch (e) {
+      debugPrint("Error responding to booking: $e");
+      return 'Action failed: $e';
+    }
+  }
+
+  Future<String?> updateBookingStatusApi(
+    PartnerRepository repo, {
+    required int bookingId,
+    required String status,
+  }) async {
+    try {
+      final res = await repo.updateBookingStatus(bookingId: bookingId, status: status);
+      final msg = res['message']?.toString() ?? 'Status updated to $status';
+
+      final idx = _jobs.indexWhere((j) => j.id == bookingId.toString());
+      if (idx != -1) {
+        final newStatus = JobLifecycleStatus.fromJson(status);
+        _jobs[idx] = _jobs[idx].copyWith(status: newStatus);
+        notifyListeners();
+      }
+      return msg;
+    } catch (e) {
+      debugPrint("Error updating booking status: $e");
+      return 'Status update failed: $e';
+    }
+  }
+
+  Future<String?> completeBookingWithOtpApi(
+    PartnerRepository repo, {
+    required int bookingId,
+    required String otp,
+  }) async {
+    try {
+      final res = await repo.completeBookingWithOtp(bookingId: bookingId, otp: otp);
+      final msg = res['message']?.toString() ?? 'Service marked as Completed!';
+      final payout = (res['payout_credited'] as num?)?.toInt() ?? 240;
+
+      final idx = _jobs.indexWhere((j) => j.id == bookingId.toString());
+      if (idx != -1) {
+        final completed = _jobs[idx].copyWith(status: JobLifecycleStatus.completed);
+        _jobs[idx] = completed;
+
+        _availableBalance += payout;
+        _lifetimeRevenue += payout;
+        _transactions.insert(
+          0,
+          WalletTransaction(
+            id: 'TX-${DateTime.now().millisecondsSinceEpoch}',
+            referenceNo: 'UTR${DateTime.now().millisecondsSinceEpoch.toString().substring(4)}',
+            bookingId: completed.bookingCode,
+            title: 'Job Payout • ${completed.serviceTitle}',
+            subtitle: 'Customer: ${completed.customerName}',
+            timestamp: DateTime.now(),
+            amount: payout,
+            type: LedgerType.credit,
+            statusLabel: 'Credited',
+          ),
+        );
+        notifyListeners();
+      }
+      return msg;
+    } catch (e) {
+      debugPrint("Error completing booking with OTP: $e");
+      return 'Completion failed: $e';
+    }
+  }
 
   Future<void> refreshAll() async {
     await Future<void>.delayed(const Duration(milliseconds: 450));

@@ -9,6 +9,7 @@ import '../../models/app_models.dart';
 import '../../providers/app_data_provider.dart';
 import '../../services/launcher_service.dart';
 import '../../services/mock_data.dart';
+import '../../services/partner_repository.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/empty_state.dart';
@@ -36,6 +37,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     _dates = [
       for (int offset = -1; offset <= 5; offset++) today.add(Duration(days: offset)),
     ];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AppDataProvider>().loadPendingBookings(context.read<PartnerRepository>());
+      }
+    });
   }
 
   bool _sameDay(DateTime a, DateTime b) =>
@@ -50,7 +56,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return RefreshIndicator(
       color: AppColors.primaryAction,
       backgroundColor: AppColors.surface,
-      onRefresh: data.refreshAll,
+      onRefresh: () async {
+        final repo = context.read<PartnerRepository>();
+        await data.refreshAll();
+        if (mounted) {
+          await data.loadPendingBookings(repo);
+        }
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
@@ -188,46 +200,38 @@ class _TimelineJobCardState extends State<_TimelineJobCard> {
     );
   }
 
-  void _handleOtpSubmit() {
+  Future<void> _handleStatusUpdate(String status) async {
+    final bookingId = int.tryParse(widget.job.id) ?? 1;
+    final repo = context.read<PartnerRepository>();
+    final data = context.read<AppDataProvider>();
+
+    final msg = await data.updateBookingStatusApi(repo, bookingId: bookingId, status: status);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg ?? 'Status updated to $status')),
+    );
+  }
+
+  Future<void> _handleOtpSubmit() async {
     final job = widget.job;
-    final provider = context.read<AppDataProvider>();
+    final bookingId = int.tryParse(job.id) ?? 1;
+    final repo = context.read<PartnerRepository>();
+    final data = context.read<AppDataProvider>();
     final code = _otpCtrl.text.trim();
 
-    if (job.status == JobLifecycleStatus.scheduled) {
-      final ok = provider.verifyStartOtp(jobId: job.id, otp: code);
-      if (ok) {
-        _otpCtrl.clear();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Start OTP verified! Job is now In Progress.')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.error,
-            content: Text('Incorrect Start OTP. Demo code: ${job.startOtp}'),
-          ),
-        );
-      }
-    } else if (job.status == JobLifecycleStatus.inProgress) {
-      final ok = provider.verifyCompletionOtp(jobId: job.id, otp: code);
-      if (ok) {
-        _otpCtrl.clear();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Completion OTP verified! Invoice generated & ${Formatters.currency(job.netPartnerEarnings)} credited.',
-            ),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.error,
-            content: Text('Incorrect Completion OTP. Demo code: ${job.completionOtp}'),
-          ),
-        );
-      }
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter the completion OTP.')),
+      );
+      return;
     }
+
+    final msg = await data.completeBookingWithOtpApi(repo, bookingId: bookingId, otp: code);
+    if (!mounted) return;
+    _otpCtrl.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg ?? 'Service marked as Completed!')),
+    );
   }
 
   void _showInvoiceSheet(BuildContext context, ServiceJob job) {
@@ -281,12 +285,172 @@ class _TimelineJobCardState extends State<_TimelineJobCard> {
     );
   }
 
+  Future<void> _showBookingDetailsSheet(BuildContext context, ServiceJob initialJob) async {
+    final bookingId = int.tryParse(initialJob.id) ?? 1;
+    final repo = context.read<PartnerRepository>();
+    final data = context.read<AppDataProvider>();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return FutureBuilder<ServiceJob?>(
+          future: data.loadBookingDetails(repo, bookingId),
+          builder: (context, snapshot) {
+            final job = snapshot.data ?? initialJob;
+            final t = Theme.of(context).textTheme;
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Booking #${job.id}',
+                        style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      StatusPill(
+                        label: job.packageName,
+                        tone: PillTone.primary,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _InvoiceRow(label: 'Service Name', value: job.serviceTitle),
+                  _InvoiceRow(label: 'Customer Name', value: job.customerName),
+                  _InvoiceRow(
+                    label: 'Customer Phone',
+                    value: job.customerPhone.isNotEmpty ? job.customerPhone : 'N/A',
+                  ),
+                  _InvoiceRow(label: 'Service Location', value: job.address),
+                  _InvoiceRow(
+                    label: 'Scheduled Date',
+                    value: DateFormat('yyyy-MM-DD').format(job.scheduledAt),
+                  ),
+                  _InvoiceRow(label: 'Payment Mode', value: job.paymentMode),
+                  _InvoiceRow(label: 'Payment Status', value: job.paymentStatus.toUpperCase()),
+                  if (job.customerNotes != null && job.customerNotes!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('Customer Notes:', style: t.labelMedium),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.chipBackground,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.chipBorder),
+                      ),
+                      child: Text(
+                        job.customerNotes!,
+                        style: t.bodySmall?.copyWith(fontStyle: FontStyle.italic),
+                      ),
+                    ),
+                  ],
+                  const Divider(height: 22),
+                  _InvoiceRow(
+                    label: 'Total Amount',
+                    value: Formatters.currency(job.amount),
+                    bold: true,
+                  ),
+                  const SizedBox(height: 16),
+                  if (job.packageName.contains('Assigned') || job.packageName.contains('Awaiting')) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.error,
+                              side: const BorderSide(color: AppColors.error),
+                            ),
+                            onPressed: () async {
+                              final msg = await data.respondToBooking(
+                                repo,
+                                bookingId: bookingId,
+                                action: 'reject',
+                              );
+                              if (context.mounted) {
+                                Navigator.of(ctx).pop();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: AppColors.navy,
+                                    content: Text(msg ?? 'Booking rejected.'),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            label: const Text('Reject'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.success,
+                            ),
+                            onPressed: () async {
+                              final msg = await data.respondToBooking(
+                                repo,
+                                bookingId: bookingId,
+                                action: 'accept',
+                              );
+                              if (context.mounted) {
+                                Navigator.of(ctx).pop();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(msg ?? 'Booking accepted.'),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.check_circle_rounded, size: 16),
+                            label: const Text('Accept Booking'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => LauncherService.call(job.customerPhone),
+                            icon: const Icon(Icons.call_rounded, size: 16),
+                            label: const Text('Call Customer'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            icon: const Icon(Icons.check_rounded, size: 16),
+                            label: const Text('Close'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final job = widget.job;
     final t = Theme.of(context).textTheme;
     final tone = switch (job.status) {
       JobLifecycleStatus.scheduled => PillTone.primary,
+      JobLifecycleStatus.heading => PillTone.warning,
       JobLifecycleStatus.inProgress => PillTone.warning,
       JobLifecycleStatus.completed => PillTone.success,
     };
@@ -326,6 +490,14 @@ class _TimelineJobCardState extends State<_TimelineJobCard> {
               ),
               const Spacer(),
               StatusPill(label: job.status.label, tone: tone),
+              const SizedBox(width: 4),
+              IconButton(
+                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(4),
+                icon: const Icon(Icons.info_outline_rounded, color: AppColors.primaryAction, size: 20),
+                tooltip: 'View Booking Details',
+                onPressed: () => _showBookingDetailsSheet(context, job),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -424,7 +596,102 @@ class _TimelineJobCardState extends State<_TimelineJobCard> {
                 ),
               ),
             )
-          else ...[
+          else if (job.packageName.contains('Assigned') || job.packageName.contains('Awaiting')) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      side: const BorderSide(color: AppColors.error),
+                      minimumSize: const Size(0, 42),
+                    ),
+                    onPressed: () async {
+                      final bookingId = int.tryParse(job.id) ?? 1;
+                      final repo = context.read<PartnerRepository>();
+                      final msg = await context.read<AppDataProvider>().respondToBooking(
+                            repo,
+                            bookingId: bookingId,
+                            action: 'reject',
+                          );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: AppColors.navy,
+                            content: Text(msg ?? 'Booking rejected.'),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                    label: const Text('Reject'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      minimumSize: const Size(0, 42),
+                    ),
+                    onPressed: () async {
+                      final bookingId = int.tryParse(job.id) ?? 1;
+                      final repo = context.read<PartnerRepository>();
+                      final msg = await context.read<AppDataProvider>().respondToBooking(
+                            repo,
+                            bookingId: bookingId,
+                            action: 'accept',
+                          );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(msg ?? 'Booking accepted.'),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.check_circle_rounded, size: 16),
+                    label: const Text('Accept Booking'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ] else if (job.status == JobLifecycleStatus.scheduled) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                    onPressed: () => _handleStatusUpdate('heading'),
+                    icon: const Icon(Icons.near_me_rounded, size: 16),
+                    label: const Text('On The Way'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+                    onPressed: () => _handleStatusUpdate('in_progress'),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                    label: const Text('Start Work'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ] else if (job.status == JobLifecycleStatus.heading) ...[
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+                onPressed: () => _handleStatusUpdate('in_progress'),
+                icon: const Icon(Icons.build_rounded, size: 16),
+                label: const Text('Arrived • Start Work'),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ] else ...[
             Row(
               children: [
                 Expanded(
@@ -432,14 +699,12 @@ class _TimelineJobCardState extends State<_TimelineJobCard> {
                     height: 44,
                     child: TextField(
                       controller: _otpCtrl,
-                      maxLength: 4,
+                      maxLength: 6,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         counterText: '',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                        hintText: job.status == JobLifecycleStatus.scheduled
-                            ? 'Start OTP (Demo: ${job.startOtp})'
-                            : 'Completion OTP (Demo: ${job.completionOtp})',
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12),
+                        hintText: 'Enter OTP (Demo: 654321)',
                       ),
                     ),
                   ),
@@ -447,18 +712,18 @@ class _TimelineJobCardState extends State<_TimelineJobCard> {
                 const SizedBox(width: 10),
                 SizedBox(
                   height: 44,
-                  child: FilledButton(
+                  child: FilledButton.icon(
                     onPressed: _handleOtpSubmit,
-                    child: Text(
-                      job.status == JobLifecycleStatus.scheduled ? 'Start Job' : 'Finish Job',
-                    ),
+                    icon: const Icon(Icons.check_circle_rounded, size: 16),
+                    label: const Text('Complete Service'),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
+          ],
+          Row(
+            children: [
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
@@ -478,7 +743,6 @@ class _TimelineJobCardState extends State<_TimelineJobCard> {
                 ),
               ],
             ),
-          ],
         ],
       ),
     );

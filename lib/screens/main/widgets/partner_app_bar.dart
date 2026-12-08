@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../app.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/trade_icons.dart';
 import '../../../models/partner.dart';
@@ -8,7 +9,7 @@ import '../../../providers/partner_provider.dart';
 import '../../../widgets/shimmer_loader.dart';
 
 /// Persistent top bar: avatar + status ring + trade badge, greeting,
-/// location, and the Online/Offline availability toggle.
+/// location, Online/Offline availability toggle, and Logout button.
 class PartnerAppBar extends StatelessWidget implements PreferredSizeWidget {
   const PartnerAppBar({super.key});
 
@@ -35,13 +36,27 @@ class PartnerAppBar extends StatelessWidget implements PreferredSizeWidget {
               : Row(
                   children: [
                     _PartnerAvatar(partner: partner),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(child: _Greeting(partner: partner)),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _OnlineTogglePill(
                       online: partner.isOnline,
                       syncing: provider.isSyncingAvailability,
                       onTap: () => _toggle(context),
+                    ),
+                    IconButton(
+                      onPressed: () {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(content: Text('Logged out successfully.')),
+                          );
+                        Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+                      },
+                      icon: const Icon(Icons.logout_rounded, color: AppColors.error, size: 20),
+                      tooltip: 'Log Out',
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.only(left: 6),
                     ),
                   ],
                 ),
@@ -74,43 +89,47 @@ class _PartnerAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ringColor = partner.isOnline ? AppColors.success : AppColors.offline;
-    return Semantics(
-      label: '${partner.name}, ${partner.isOnline ? 'online' : 'offline'}',
-      child: SizedBox(
-        width: 50,
-        height: 50,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              padding: const EdgeInsets.all(2.5),
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ringColor, width: 2.5)),
-              child: CircleAvatar(
-                radius: 20,
-                backgroundColor: AppColors.chipBackground,
-                foregroundImage: partner.avatarUrl != null ? NetworkImage(partner.avatarUrl!) : null,
-                onForegroundImageError: partner.avatarUrl != null ? (_, _) {} : null,
-                child: Text(
-                  partner.initials,
-                  style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 15),
+    return InkWell(
+      borderRadius: BorderRadius.circular(25),
+      onTap: () => Navigator.of(context).pushNamed(AppRoutes.profile),
+      child: Semantics(
+        label: '${partner.name}, ${partner.isOnline ? 'online' : 'offline'}',
+        child: SizedBox(
+          width: 50,
+          height: 50,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ringColor, width: 2.5)),
+                child: CircleAvatar(
+                  radius: 20,
+                  backgroundColor: AppColors.chipBackground,
+                  foregroundImage: partner.avatarUrl != null ? NetworkImage(partner.avatarUrl!) : null,
+                  onForegroundImageError: partner.avatarUrl != null ? (_, _) {} : null,
+                  child: Text(
+                    partner.initials,
+                    style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              right: -3,
-              bottom: -3,
-              child: Container(
-                padding: const EdgeInsets.all(3.5),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryAction,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.surface, width: 2),
+              Positioned(
+                right: -3,
+                bottom: -3,
+                child: Container(
+                  padding: const EdgeInsets.all(3.5),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryAction,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.surface, width: 2),
+                  ),
+                  child: Icon(tradeIcon(partner.trade), size: 11, color: Colors.white),
                 ),
-                child: Icon(tradeIcon(partner.trade), size: 11, color: Colors.white),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -124,39 +143,43 @@ class _Greeting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Hello, ${partner.firstName} 👋',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          partner.trade,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: t.labelMedium?.copyWith(color: AppColors.primaryAction, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 1),
-        Row(
-          children: [
-            const Icon(Icons.location_on_rounded, size: 12, color: AppColors.textMuted),
-            const SizedBox(width: 2),
-            Flexible(
-              child: Text(
-                partner.locationLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.bodySmall?.copyWith(fontSize: 11.5),
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.of(context).pushNamed(AppRoutes.profile),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Hello, ${partner.firstName} 👋',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            partner.trade,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.labelMedium?.copyWith(color: AppColors.primaryAction, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 1),
+          Row(
+            children: [
+              const Icon(Icons.location_on_rounded, size: 12, color: AppColors.textMuted),
+              const SizedBox(width: 2),
+              Flexible(
+                child: Text(
+                  partner.locationLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodySmall?.copyWith(fontSize: 11.5),
+                ),
               ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

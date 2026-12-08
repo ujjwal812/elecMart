@@ -26,6 +26,8 @@ class Partner {
     required this.trade,
     required this.locality,
     required this.city,
+    this.email,
+    this.bio,
     this.businessName,
     this.avatarUrl,
     this.isOnline = false,
@@ -37,6 +39,8 @@ class Partner {
   final String id;
   final String name;
   final String phone;
+  final String? email;
+  final String? bio;
   final String trade;
   final String locality;
   final String city;
@@ -70,6 +74,61 @@ class Partner {
         serviceRadiusKm: (json['service_radius_km'] as num?)?.toInt() ?? 10,
         rating: (json['rating'] as num?)?.toDouble() ?? 0,
       );
+
+  factory Partner.fromVendorJson(Map<String, dynamic> json) => Partner(
+        id: json['id']?.toString() ?? json['vendor_code']?.toString() ?? 'VEN004',
+        name: json['name'] as String? ?? '',
+        phone: json['mobile'] as String? ?? json['contact'] as String? ?? '',
+        trade: json['trade'] as String? ?? 'AC, Electrical & Home Care',
+        locality: json['address'] as String? ?? json['location'] as String? ?? '',
+        city: json['location'] as String? ?? '',
+        businessName: json['company_name'] as String? ?? json['business_name'] as String?,
+        avatarUrl: (json['profile_image'] as String?)?.isNotEmpty == true
+            ? json['profile_image'] as String
+            : ((json['image'] as String?)?.isNotEmpty == true ? json['image'] as String : null),
+        isOnline: json['is_online'] as bool? ?? false,
+        kycStatus: KycStatus.pending,
+        serviceRadiusKm: (json['experience'] as num?)?.toInt() ?? 10,
+        rating: (json['rating'] as num?)?.toDouble() ?? 4.9,
+      );
+
+  factory Partner.fromUserJson(Map<String, dynamic> json) => Partner(
+        id: json['id']?.toString() ?? 'VEN004',
+        name: json['name'] as String? ?? 'Rajesh Sharma',
+        phone: json['mobile'] as String? ?? '9876501234',
+        trade: json['trade'] as String? ?? 'AC, Electrical & Home Care',
+        locality: 'MG Road',
+        city: 'Bengaluru',
+        businessName: json['company_name'] as String? ?? json['name'] as String?,
+        isOnline: true,
+        kycStatus: KycStatus.verified,
+        serviceRadiusKm: 12,
+        rating: 4.9,
+      );
+
+  factory Partner.fromProviderProfileJson(Map<String, dynamic> json) {
+    final p = (json['provider'] as Map<String, dynamic>?) ?? json;
+    return Partner(
+      id: p['id']?.toString() ?? '4',
+      name: p['name'] as String? ?? 'Rajesh Sharma',
+      phone: p['phone'] as String? ?? p['mobile'] as String? ?? '9876501234',
+      email: p['email'] as String? ?? 'test.vendor.api@elecmart.test',
+      bio: p['bio'] as String? ?? 'Licensed residential electrician',
+      trade: p['trade'] as String? ?? 'AC, Electrical & Home Care',
+      locality: p['city'] as String? ?? 'Bengaluru',
+      city: p['city'] as String? ?? 'Bengaluru',
+      businessName: p['business_name'] as String? ?? 'Reliable Electricals',
+      avatarUrl: (p['profile_image'] as String?)?.isNotEmpty == true
+          ? p['profile_image'] as String
+          : ((p['image'] as String?)?.isNotEmpty == true ? p['image'] as String : null),
+      isOnline: p['is_available'] as bool? ?? p['is_online'] as bool? ?? true,
+      kycStatus: (p['kyc_status'] == 'approved' || p['is_verified'] == true)
+          ? KycStatus.verified
+          : KycStatus.fromJson(p['kyc_status'] as String?),
+      serviceRadiusKm: (p['experience_years'] as num?)?.toInt() ?? 10,
+      rating: (p['rating'] as num?)?.toDouble() ?? 4.8,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,

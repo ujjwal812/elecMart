@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:sindhiga_service_provider/app.dart';
 import 'package:sindhiga_service_provider/core/network/api_exception.dart';
+import 'package:sindhiga_service_provider/models/app_models.dart';
 import 'package:sindhiga_service_provider/models/partner.dart';
 import 'package:sindhiga_service_provider/services/mock_data.dart';
 import 'package:sindhiga_service_provider/services/partner_repository.dart';
@@ -19,6 +21,61 @@ class _FakeRepo implements PartnerRepository {
   Future<void> setAvailability({required bool online}) async {
     if (failSync) throw const ApiException('Sync failed');
   }
+
+  @override
+  Future<Partner> signupVendor(Map<String, dynamic> vendorData) async =>
+      MockData.demoPartner;
+
+  @override
+  Future<Map<String, dynamic>> sendOtp({
+    required String mobile,
+    String purpose = 'login',
+    String role = 'SERVICE_PROVIDER',
+  }) async =>
+      {'status': 'success', 'otp': '662371'};
+
+  @override
+  Future<Partner> verifyOtpLogin({
+    required String mobile,
+    required String otp,
+    String role = 'SERVICE_PROVIDER',
+  }) async =>
+      MockData.demoPartner;
+
+  @override
+  Future<Partner> updateProviderProfile(
+    Map<String, dynamic> profileData, {
+    String? imagePath,
+  }) async =>
+      MockData.demoPartner;
+
+  @override
+  Future<List<ServiceJob>> fetchPendingBookings() async => MockData.initialJobs();
+
+  @override
+  Future<ServiceJob> fetchBookingDetails(int bookingId) async =>
+      MockData.initialJobs().first;
+
+  @override
+  Future<Map<String, dynamic>> respondToBooking({
+    required int bookingId,
+    required String action,
+  }) async =>
+      {'status': 'success'};
+
+  @override
+  Future<Map<String, dynamic>> updateBookingStatus({
+    required int bookingId,
+    required String status,
+  }) async =>
+      {'status': 'success'};
+
+  @override
+  Future<Map<String, dynamic>> completeBookingWithOtp({
+    required int bookingId,
+    required String otp,
+  }) async =>
+      {'status': 'success', 'payout_credited': 240.0};
 }
 
 void main() {

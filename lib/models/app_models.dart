@@ -129,6 +129,15 @@ class QuickServiceItem {
     this.isActive = true,
     this.bookingsCount = 0,
     this.rating = 4.8,
+    this.description,
+    this.brandName,
+    this.categoryId,
+    this.subcategoryId,
+    this.subcategory,
+    this.duration,
+    this.tags,
+    this.images = const [],
+    this.vendorPayoutAmount,
   });
 
   final String id;
@@ -148,15 +157,89 @@ class QuickServiceItem {
   final bool isActive;
   final int bookingsCount;
   final double rating;
+  final String? description;
+  final String? brandName;
+  final int? categoryId;
+  final int? subcategoryId;
+  final String? subcategory;
+  final String? duration;
+  final String? tags;
+  final List<String> images;
+  final double? vendorPayoutAmount;
 
-  int get vendorPayout => (basePrice * (100 - platformFeePercent) / 100).round();
+  int get vendorPayout =>
+      vendorPayoutAmount?.round() ??
+      (basePrice * (100 - platformFeePercent) / 100).round();
 
-  QuickServiceItem copyWith({bool? isActive}) => QuickServiceItem(
+  factory QuickServiceItem.fromVendorJson(Map<String, dynamic> json) {
+    final double parsedPrice = double.tryParse(json['base_price']?.toString() ?? '0') ?? 0.0;
+    final double? parsedPayout = double.tryParse(json['vendor_payout']?.toString() ?? '');
+    final List<dynamic> rawImages = json['images'] as List<dynamic>? ?? [];
+    final List<String> imageList = rawImages.map((e) => e.toString()).toList();
+    final String mainImg = (json['image_url'] as String?) ??
+        (imageList.isNotEmpty ? imageList.first : '');
+
+    final List<dynamic> rawInc = json['inclusions'] as List<dynamic>? ?? [];
+    final List<String> incList = rawInc.map((e) => e.toString()).toList();
+
+    final List<dynamic> rawExc = json['exclusions'] as List<dynamic>? ?? [];
+    final List<String> excList = rawExc.map((e) => e.toString()).toList();
+
+    final List<dynamic> rawPkgs = json['service_packages'] as List<dynamic>? ?? [];
+    final List<ServicePackageTier> pkgList = rawPkgs
+        .map((p) => ServicePackageTier(
+              name: p['name']?.toString() ?? 'Standard Package',
+              price: (double.tryParse(p['price']?.toString() ?? '0') ?? 0).toInt(),
+              durationMinutes: int.tryParse(p['duration_minutes']?.toString() ?? '45') ?? 45,
+              description: p['description']?.toString() ?? '',
+            ))
+        .toList();
+
+    final durationStr = json['duration']?.toString() ?? '45 mins';
+    final parsedMinutes = int.tryParse(durationStr.replaceAll(RegExp(r'[^0-9]'), '')) ?? 45;
+
+    return QuickServiceItem(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      category: json['category']?.toString() ?? json['category_id']?.toString() ?? 'General',
+      coverImageUrl: mainImg,
+      images: imageList,
+      basePrice: parsedPrice.toInt(),
+      vendorPayoutAmount: parsedPayout,
+      durationMinutes: parsedMinutes,
+      deliveryMode: DeliveryMode.homeVisit,
+      isMonoPackSealed: true,
+      locality: json['locality']?.toString() ?? 'Indiranagar',
+      radiusKm: (double.tryParse(json['service_radius_km']?.toString() ?? '10') ?? 10).round(),
+      packages: pkgList,
+      inclusions: incList,
+      exclusions: excList,
+      isActive: json['status'] == 'active',
+      description: json['description']?.toString(),
+      brandName: json['brand_name']?.toString(),
+      categoryId: json['category_id'] as int?,
+      subcategoryId: json['subcategory_id'] as int?,
+      subcategory: json['subcategory']?.toString(),
+      duration: durationStr,
+      tags: json['tags']?.toString(),
+    );
+  }
+
+  QuickServiceItem copyWith({
+    bool? isActive,
+    String? title,
+    String? category,
+    int? basePrice,
+    String? description,
+    List<String>? images,
+    String? coverImageUrl,
+  }) =>
+      QuickServiceItem(
         id: id,
-        title: title,
-        category: category,
-        coverImageUrl: coverImageUrl,
-        basePrice: basePrice,
+        title: title ?? this.title,
+        category: category ?? this.category,
+        coverImageUrl: coverImageUrl ?? this.coverImageUrl,
+        basePrice: basePrice ?? this.basePrice,
         durationMinutes: durationMinutes,
         deliveryMode: deliveryMode,
         isMonoPackSealed: isMonoPackSealed,
@@ -169,16 +252,33 @@ class QuickServiceItem {
         isActive: isActive ?? this.isActive,
         bookingsCount: bookingsCount,
         rating: rating,
+        description: description ?? this.description,
+        brandName: brandName,
+        categoryId: categoryId,
+        subcategoryId: subcategoryId,
+        subcategory: subcategory,
+        duration: duration,
+        tags: tags,
+        images: images ?? this.images,
+        vendorPayoutAmount: vendorPayoutAmount,
       );
 }
 
 enum JobLifecycleStatus {
   scheduled('Scheduled'),
+  heading('On The Way'),
   inProgress('In Progress'),
   completed('Completed');
 
   const JobLifecycleStatus(this.label);
   final String label;
+
+  static JobLifecycleStatus fromJson(String? v) => switch (v) {
+        'heading' => heading,
+        'in_progress' => inProgress,
+        'completed' => completed,
+        _ => scheduled,
+      };
 }
 
 class ServiceJob {
@@ -202,6 +302,9 @@ class ServiceJob {
     required this.completionOtp,
     this.beforePhotoUrl,
     this.afterPhotoUrl,
+    this.customerNotes,
+    this.paymentMode = 'COD',
+    this.paymentStatus = 'pending',
   });
 
   final String id;
@@ -223,10 +326,41 @@ class ServiceJob {
   final String completionOtp;
   final String? beforePhotoUrl;
   final String? afterPhotoUrl;
+  final String? customerNotes;
+  final String paymentMode;
+  final String paymentStatus;
 
   int get gstAmount => (amount * 0.05).round();
   int get platformFee => (amount * 0.10).round();
   int get netPartnerEarnings => amount - platformFee;
+
+  factory ServiceJob.fromBookingJson(Map<String, dynamic> json) {
+    final b = (json['booking'] as Map<String, dynamic>?) ?? json;
+    return ServiceJob(
+      id: b['booking_id']?.toString() ?? '1',
+      bookingCode: 'BOOK-00${b['booking_id'] ?? 1}',
+      customerName: b['customer_name'] as String? ?? 'Amit Kumar',
+      customerPhone: (b['customer_phone'] as String?)?.isNotEmpty == true
+          ? b['customer_phone'] as String
+          : '9876543210',
+      customerAvatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+      serviceTitle: b['service_name'] as String? ?? 'Home Service',
+      packageName: b['status_display'] as String? ?? 'Provider Assigned / Awaiting Acceptance',
+      serviceImageUrl: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=500',
+      address: b['service_location'] as String? ?? 'Flat 304, 5th Main, Bengaluru 560034',
+      distanceKm: 2.5,
+      lat: 12.9716,
+      lng: 77.5946,
+      scheduledAt: DateTime.tryParse(b['booking_date'] as String? ?? '') ?? DateTime.now(),
+      amount: (b['total_amount'] as num?)?.toInt() ?? 300,
+      status: JobLifecycleStatus.fromJson(b['status'] as String? ?? b['booking_status'] as String?),
+      startOtp: '1234',
+      completionOtp: '654321',
+      customerNotes: b['customer_notes'] as String? ?? 'Ring doorbell twice',
+      paymentMode: b['payment_mode'] as String? ?? 'COD',
+      paymentStatus: b['payment_status'] as String? ?? 'pending',
+    );
+  }
 
   ServiceJob copyWith({
     JobLifecycleStatus? status,
