@@ -50,6 +50,18 @@ class _FakeRepo implements PartnerRepository {
       MockData.demoPartner;
 
   @override
+  Future<List<QuickServiceItem>> fetchVendorServices() async =>
+      MockData.initialServices();
+
+  @override
+  Future<QuickServiceItem> saveVendorService(
+    Map<String, dynamic> serviceData, {
+    String? imagePath,
+    List<String>? galleryImagePaths,
+  }) async =>
+      MockData.initialServices().first;
+
+  @override
   Future<List<ServiceJob>> fetchPendingBookings() async => MockData.initialJobs();
 
   @override
@@ -86,7 +98,7 @@ void main() {
 
   testWidgets('shell renders dummy data across all 5 tabs', (tester) async {
     await tester.pumpWidget(ProPartnerApp(partnerRepository: _FakeRepo()));
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 3));
 
     // Top bar & Home Dashboard dummy data
     expect(find.text('Hello, Rahul 👋'), findsOneWidget);
@@ -120,7 +132,7 @@ void main() {
 
   testWidgets('online toggle updates optimistically', (tester) async {
     await tester.pumpWidget(ProPartnerApp(partnerRepository: _FakeRepo()));
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 3));
 
     expect(find.text('Online'), findsOneWidget);
     await tester.tap(find.text('Online'));
@@ -130,7 +142,7 @@ void main() {
 
   testWidgets('online toggle rolls back on sync failure', (tester) async {
     await tester.pumpWidget(ProPartnerApp(partnerRepository: _FakeRepo(failSync: true)));
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 3));
 
     await tester.tap(find.text('Online'));
     await tester.pumpAndSettle();

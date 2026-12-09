@@ -11,6 +11,7 @@ import 'screens/auth/auth_onboarding_screens.dart';
 import 'screens/auth/kyc_verification_screen.dart';
 import 'screens/main/main_screen.dart';
 import 'screens/profile/profile_screen.dart';
+import 'screens/splash/splash_screen.dart';
 import 'services/auth_storage.dart';
 import 'services/connectivity_service.dart';
 import 'services/partner_repository.dart';
@@ -22,7 +23,8 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 abstract final class AppRoutes {
-  static const login = '/';
+  static const splash = '/';
+  static const login = '/login';
   static const register = '/register';
   static const home = '/home';
   static const profile = '/profile';
@@ -68,8 +70,9 @@ class ProPartnerApp extends StatelessWidget {
         themeMode: ThemeMode.light,
         navigatorKey: rootNavigatorKey,
         scaffoldMessengerKey: rootMessengerKey,
-        initialRoute: AppRoutes.login,
+        initialRoute: AppRoutes.splash,
         routes: {
+          AppRoutes.splash: (_) => const SplashScreen(),
           AppRoutes.login: (_) => const OtpLoginScreen(),
           AppRoutes.register: (_) => const PartnerRegistrationScreen(),
           AppRoutes.home: (_) => const MainScreen(),
