@@ -189,7 +189,7 @@ class _OpportunitiesScreenState extends State<OpportunitiesScreen> {
                       const SizedBox(height: 2),
                       const Text(
                         '1 Credit per quotation • Instant customer chat',
-                        style: TextStyle(color: Color(0xFFDBEAFE), fontSize: 12),
+                        style: TextStyle(color: Color(0xFFD3E8D6), fontSize: 12),
                       ),
                     ],
                   ),

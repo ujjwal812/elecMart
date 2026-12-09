@@ -116,7 +116,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: selected ? const Color(0xFFDBEAFE) : AppColors.textMuted,
+                            color: selected ? const Color(0xFFD3E8D6) : AppColors.textMuted,
                           ),
                         ),
                         const SizedBox(height: 4),

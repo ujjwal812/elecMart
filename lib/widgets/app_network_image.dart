@@ -49,7 +49,7 @@ class AppNetworkImage extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFDBEAFE), Color(0xFFEFF6FF)],
+            colors: [Color(0xFFD3E8D6), Color(0xFFEAF3EB)],
           ),
         ),
         alignment: Alignment.center,

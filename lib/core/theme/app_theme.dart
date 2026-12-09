@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Material 3 light theme built on the ProPartner Blue & White palette.
+/// Material 3 light theme built on the Sage & Forest Green palette (#242E25, #8AAB8F, #D3E8D6, #7C827C).
 abstract final class AppTheme {
   static const double radiusSm = 10;
   static const double radiusMd = 14;
@@ -15,13 +15,13 @@ abstract final class AppTheme {
       seedColor: AppColors.primaryAction,
       brightness: Brightness.light,
     ).copyWith(
-      primary: AppColors.primaryAction,
+      primary: AppColors.primary,
       onPrimary: AppColors.textOnPrimary,
-      primaryContainer: AppColors.chipBackground,
+      primaryContainer: AppColors.accent,
       onPrimaryContainer: AppColors.primary,
-      secondary: AppColors.accent,
-      onSecondary: AppColors.textPrimary,
-      tertiary: AppColors.primary,
+      secondary: AppColors.primaryAction,
+      onSecondary: AppColors.textOnPrimary,
+      tertiary: AppColors.accent,
       surface: AppColors.surface,
       onSurface: AppColors.textPrimary,
       onSurfaceVariant: AppColors.textSecondary,
@@ -39,12 +39,12 @@ abstract final class AppTheme {
     );
 
     final textTheme = baseText.copyWith(
-      headlineLarge: baseText.headlineLarge?.copyWith(fontWeight: FontWeight.w800),
-      headlineMedium: baseText.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-      headlineSmall: baseText.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-      titleLarge: baseText.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-      titleMedium: baseText.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-      titleSmall: baseText.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+      headlineLarge: baseText.headlineLarge?.copyWith(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+      headlineMedium: baseText.headlineMedium?.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+      headlineSmall: baseText.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+      titleLarge: baseText.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+      titleMedium: baseText.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+      titleSmall: baseText.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
       bodyMedium: baseText.bodyMedium?.copyWith(color: AppColors.textSecondary),
       bodySmall: baseText.bodySmall?.copyWith(color: AppColors.textMuted),
       labelLarge: baseText.labelLarge?.copyWith(fontWeight: FontWeight.w600),
@@ -85,16 +85,31 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.chipBackground,
-        selectedColor: AppColors.primaryAction,
+        selectedColor: AppColors.primary,
         side: const BorderSide(color: AppColors.chipBorder),
         labelStyle: textTheme.labelMedium?.copyWith(color: AppColors.primary),
         secondaryLabelStyle: textTheme.labelMedium?.copyWith(color: Colors.white),
         shape: const StadiumBorder(),
         showCheckmark: false,
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.primary
+                : AppColors.chipBackground,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.white
+                : AppColors.textSecondary,
+          ),
+          side: WidgetStateProperty.all(const BorderSide(color: AppColors.chipBorder)),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primaryAction,
+          backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           minimumSize: const Size(64, 50),
           shape: roundedMd,
@@ -103,7 +118,7 @@ abstract final class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryAction,
+          backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size(64, 50),
@@ -112,14 +127,14 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryAction,
+          foregroundColor: AppColors.primary,
           side: const BorderSide(color: AppColors.chipBorder, width: 1.2),
           minimumSize: const Size(64, 50),
           shape: roundedMd,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: AppColors.primaryAction),
+        style: TextButton.styleFrom(foregroundColor: AppColors.primary),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -136,7 +151,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: const BorderSide(color: AppColors.primaryAction, width: 1.6),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
@@ -146,7 +161,7 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.chipBackground,
+        indicatorColor: AppColors.accent,
         elevation: 0,
         height: 68,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -154,7 +169,7 @@ abstract final class AppTheme {
           (states) => IconThemeData(
             size: 24,
             color: states.contains(WidgetState.selected)
-                ? AppColors.primaryAction
+                ? AppColors.primary
                 : AppColors.textMuted,
           ),
         ),
@@ -163,7 +178,7 @@ abstract final class AppTheme {
             fontSize: 11.5,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
             color: states.contains(WidgetState.selected)
-                ? AppColors.primaryAction
+                ? AppColors.primary
                 : AppColors.textMuted,
           ),
         ),
@@ -183,16 +198,20 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.navy,
+        backgroundColor: AppColors.primary,
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
         shape: roundedMd,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.all(Colors.white),
         trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? AppColors.success : AppColors.divider,
+          (s) => s.contains(WidgetState.selected) ? AppColors.primaryAction : AppColors.divider,
         ),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.primaryAction),
     );

@@ -192,7 +192,7 @@ class _OtpLoginScreenState extends State<OtpLoginScreen> {
                       SizedBox(height: 4),
                       Text(
                         'Zero-commission direct leads • Instant bank payouts',
-                        style: TextStyle(color: Color(0xFFDBEAFE), fontSize: 13),
+                        style: TextStyle(color: Color(0xFFD3E8D6), fontSize: 13),
                       ),
                     ],
                   ),

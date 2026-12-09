@@ -11,8 +11,6 @@ import '../../services/mock_data.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/status_pill.dart';
-import '../auth/auth_onboarding_screens.dart';
-import '../auth/kyc_verification_screen.dart';
 
 enum _LedgerFilter { all, credits, debits }
 
@@ -203,7 +201,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     Text(
                       'Available Wallet Balance',
                       style: TextStyle(
-                        color: Color(0xFFDBEAFE),
+                        color: Color(0xFFD3E8D6),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -422,7 +420,7 @@ class _HeroMetric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(color: Color(0xFFDBEAFE), fontSize: 10.5),
+          style: const TextStyle(color: Color(0xFFD3E8D6), fontSize: 10.5),
         ),
         const SizedBox(height: 2),
         Text(

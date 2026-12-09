@@ -1,52 +1,66 @@
 import 'package:flutter/material.dart';
 
-/// ProPartner "Blue & White" palette.
-///
-/// All colours used across the app must come from here so the brand stays
-/// consistent and high-contrast (WCAG AA for text on surfaces).
+/// Brand color palette designed around the Sage & Forest Green theme:
+/// - Dark Forest Charcoal: #242E25
+/// - Soft Sage Green: #8AAB8F
+/// - Soft Pale Mint: #D3E8D6
+/// - Slate Muted: #7C827C
 abstract final class AppColors {
-  // ── Brand blues ────────────────────────────────────────────────────────
-  static const Color primary = Color(0xFF1E40AF); // Deep Royal Blue
-  static const Color primaryAction = Color(0xFF2563EB); // Vibrant Action Blue
-  static const Color accent = Color(0xFF38BDF8); // Sky Blue
-  static const Color accentLight = Color(0xFF60A5FA); // Light Blue
+  // ── Brand Core Colors ──────────────────────────────────────────────────
+  static const Color primary = Color(0xFF242E25); // Deep Forest Charcoal (#242E25)
+  static const Color primaryAction = Color(0xFF8AAB8F); // Soft Sage Green (#8AAB8F)
+  static const Color accent = Color(0xFFD3E8D6); // Soft Pale Mint (#D3E8D6)
+  static const Color accentLight = Color(0xFFEBF5EC); // Lightest Mint Tint
 
-  // ── Navy / text ────────────────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF0F172A); // Dark Indigo
-  static const Color navy = Color(0xFF1E293B); // Accent Navy
-  static const Color textSecondary = Color(0xFF475569);
-  static const Color textMuted = Color(0xFF94A3B8);
+  // ── Text & Dark Surfaces ─────────────────────────────────────────────
+  static const Color textPrimary = Color(0xFF242E25); // Deep Forest Charcoal (#242E25)
+  static const Color navy = Color(0xFF242E25); // Deep Charcoal Accent (#242E25)
+  static const Color textSecondary = Color(0xFF566157); // Dark Muted Forest
+  static const Color textMuted = Color(0xFF7C827C); // Slate Muted (#7C827C)
   static const Color textOnPrimary = Colors.white;
 
-  // ── Canvas & surfaces ──────────────────────────────────────────────────
-  static const Color background = Color(0xFFF8FAFC); // Cool Off-White
-  static const Color surface = Color(0xFFFFFFFF); // Pure White
-  static const Color divider = Color(0xFFE2E8F0);
-  static const Color inputFill = Color(0xFFF1F5F9);
+  // ── Canvas & Surfaces ──────────────────────────────────────────────────
+  static const Color background = Color(0xFFF2F7F3); // Soft Mint Tint Canvas
+  static const Color surface = Color(0xFFFFFFFF); // Pure White Surface
+  static const Color divider = Color(0xFFD3E8D6); // Soft Mint Divider (#D3E8D6)
+  static const Color inputFill = Color(0xFFEAF3EB); // Soft Mint Input Field
 
-  /// Subtle blue-tinted card shadow: rgba(37, 99, 235, 0.06)
-  static const Color shadow = Color(0x0F2563EB);
+  /// Subtle sage-tinted shadow
+  static const Color shadow = Color(0x1C242E25);
 
-  // ── Chips / pills ──────────────────────────────────────────────────────
-  static const Color chipBackground = Color(0xFFEFF6FF); // Ice Blue
-  static const Color chipBorder = Color(0xFFBFDBFE);
+  // ── Chips / Pills / Badges ──────────────────────────────────────────────
+  static const Color chipBackground = Color(0xFFE5F1E6); // Light Sage Chip
+  static const Color chipBorder = Color(0xFFC4DBC6); // Mint Border
 
-  // ── Status semantics ───────────────────────────────────────────────────
-  static const Color success = Color(0xFF10B981); // Emerald – Online
-  static const Color successBg = Color(0xFFECFDF5);
-  static const Color warning = Color(0xFFF59E0B); // Amber – In Progress
-  static const Color warningBg = Color(0xFFFFFBEB);
-  static const Color error = Color(0xFFEF4444); // Coral – Urgent
-  static const Color errorBg = Color(0xFFFEF2F2);
-  static const Color offline = Color(0xFF94A3B8); // Gray – Offline
-  static const Color offlineBg = Color(0xFFF1F5F9);
+  // ── Status Semantics ───────────────────────────────────────────────────
+  static const Color success = Color(0xFF4E8752); // Natural Leaf Green
+  static const Color successBg = Color(0xFFE6F3E7);
+  static const Color warning = Color(0xFFD97706); // Warm Amber
+  static const Color warningBg = Color(0xFFFEF3C7);
+  static const Color error = Color(0xFFDC2626); // Coral Red
+  static const Color errorBg = Color(0xFFFEE2E2);
+  static const Color offline = Color(0xFF7C827C); // Slate (#7C827C)
+  static const Color offlineBg = Color(0xFFEAF3EB);
 
   // ── Gradients ──────────────────────────────────────────────────────────
   static const LinearGradient heroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [primary, primaryAction, accentLight],
-    stops: [0.0, 0.6, 1.0],
+    colors: [
+      Color(0xFF242E25),
+      Color(0xFF384A3B),
+      Color(0xFF8AAB8F),
+    ],
+    stops: [0.0, 0.55, 1.0],
+  );
+
+  static const LinearGradient mintCardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color(0xFFD3E8D6),
+      Color(0xFFB8D4BB),
+    ],
   );
 
   static const List<BoxShadow> cardShadow = [

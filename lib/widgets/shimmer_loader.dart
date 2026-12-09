@@ -3,10 +3,10 @@ import 'package:shimmer/shimmer.dart';
 
 import '../core/theme/app_colors.dart';
 
-const _base = Color(0xFFE8EEF8);
-const _highlight = Color(0xFFF8FAFC);
+const _base = Color(0xFFE5F1E6);
+const _highlight = Color(0xFFF2F7F3);
 
-/// Blue-tinted shimmer wrapper.
+/// Mint-tinted shimmer wrapper.
 class AppShimmer extends StatelessWidget {
   const AppShimmer({super.key, required this.child});
   final Widget child;

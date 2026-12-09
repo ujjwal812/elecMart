@@ -86,7 +86,7 @@ class KycVerificationScreen extends StatelessWidget {
                       SizedBox(height: 4),
                       Text(
                         'Verified partners win 2.4× more customer bookings and unlock instant zero-fee payouts.',
-                        style: TextStyle(color: Color(0xFFE0F2FE), fontSize: 12.5),
+                        style: TextStyle(color: Color(0xFFD3E8D6), fontSize: 12.5),
                       ),
                     ],
                   ),
