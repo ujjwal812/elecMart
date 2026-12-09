@@ -4,7 +4,7 @@
 enum AppEnvironment { dev, staging, production }
 
 abstract final class AppConstants {
-  static const String appName = 'ProPartner';
+  static const String appName = 'ELEC MART Partner';
   static const String countryCode = '+91';
   static const int otpLength = 6;
   static const int mobileLength = 10;

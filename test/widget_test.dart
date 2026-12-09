@@ -93,7 +93,13 @@ class _FakeRepo implements PartnerRepository {
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
-    SharedPreferences.setMockInitialValues({});
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({
+      'auth_token': 'fake_test_token',
+      'partner_id': 'PP-10234',
+    });
   });
 
   testWidgets('shell renders dummy data across all 5 tabs', (tester) async {
